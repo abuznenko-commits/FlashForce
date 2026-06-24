@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="var(--bg)" />
+<title>Flash Force — Program LEGO Micro Scout via VLL</title>
+<link rel="stylesheet" href="ff.css">
+<style>
+  @font-face{
+    font-family:"Star Jedi";
+    src:url("Starjedi.ttf") format("truetype");
+    font-display:swap;
+  }
+  @font-face{
+    font-family:"Death Star";
+    src:url("DeathStar.otf") format("opentype");
+    font-display:swap;
+  }
+  :root{ /* page accent only — neutrals come from ff.css */
+    --brand-2:#56C1FF; --brand-2-d:#4D94FF; --brand-sheen:#cfeaff; --brand-ink:#082038;
+    --brand-rgb:77,148,255; --brand-glow:rgba(var(--brand-rgb),.5);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  html{background:var(--bg)}
+  body{
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.55; -webkit-font-smoothing:antialiased;
+    background:transparent; min-height:100vh;
+  }
+  /* fixed, screen-centered glow */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(1000px 820px at 50% 46%, rgba(33,77,200,.22), transparent 62%),
+      radial-gradient(620px 520px at 82% 70%, rgba(20,45,130,.16), transparent 58%);
+    animation:breathe 9s ease-in-out infinite;
+  }
+
+  /* hero */
+  .hero{max-width:1000px;margin:0 auto;padding:36px 20px 10px;text-align:center}
+  .badge{
+    width:62px;height:62px;margin:0 auto 14px;border-radius:18px;
+    display:flex;align-items:center;justify-content:center;font-size:30px;
+    background:linear-gradient(145deg,var(--accent),var(--accent-2));
+    box-shadow:0 0 0 1px rgba(255,255,255,.15) inset, 0 10px 30px -6px var(--glow);
+    animation:pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.15) inset,0 8px 24px -8px var(--glow)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.2) inset,0 14px 44px 0 var(--glow)}}
+  .hero h1{
+    margin:0;font-family:"Death Star",-apple-system,sans-serif;font-size:44px;font-weight:400;letter-spacing:1px;line-height:1.1;
+    background:linear-gradient(120deg,var(--gold-1) 20%,var(--gold-2) 75%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  @media(max-width:760px){.hero h1{font-size:34px}}
+  .hero .sub{color:var(--muted);font-size:15px;margin-top:8px}
+  .hero .pills{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .pill{font-size:12px;color:var(--muted);background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+  .pill b{color:var(--accent)}
+
+  .grid{display:block}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+
+  .panel h2{
+    margin:0 0 14px;font-size:12.5px;text-transform:uppercase;letter-spacing:.9px;color:var(--brand-2-d);
+    display:flex;align-items:center;gap:9px;font-weight:700;
+  }
+
+  label{font-size:13px;color:var(--muted);display:block;margin:10px 0 5px}
+  .lbl-hint{font-weight:400;color:var(--muted);opacity:.85}
+  select,input[type=number]{
+    width:100%;background:var(--field-bg);color:var(--txt);border:1px solid var(--line2);
+    border-radius:11px;padding:11px 12px;font-size:14px;font-family:inherit;transition:.15s;
+  }
+  select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+
+  /* custom dropdown (list is portaled to <body>) */
+  .cs{position:relative;width:100%;user-select:none}
+  .cs-btn{width:100%;background:var(--field-bg);border:1px solid var(--line2);border-radius:11px;
+    padding:11px 12px;font-size:14px;display:flex;align-items:center;gap:9px;cursor:pointer;transition:.15s}
+  .cs.open .cs-btn{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+  .cs-num{color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;flex:0 0 auto;min-width:18px}
+  .cs-name{color:var(--txt);flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cs-caret{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+    transform:rotate(45deg) translateY(-2px);flex:0 0 auto;transition:transform .18s}
+  .cs.open .cs-caret{transform:rotate(225deg) translate(-1px,-1px)}
+  .cs-list{position:fixed;z-index:9000;max-height:300px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:6px;display:none;
+    box-shadow:0 18px 46px -12px rgba(0,0,0,.85)}
+  .cs-list.show{display:block;animation:pop .15s ease}
+  .cs-opt{display:flex;gap:9px;align-items:center;padding:11px 10px;border-radius:9px;cursor:pointer;font-size:14px}
+  .cs-opt .cs-num{min-width:18px}
+  .cs-opt:hover{background:rgba(255,255,255,.07)}
+  .cs-opt.sel{background:rgba(255,180,30,.14)}
+
+
+  /* base button, states & brand/tut-open buttons now live in ff.css */
+
+  /* range slider */
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));outline:none;margin:8px 0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;
+    border-radius:50%;background:#fff;border:3px solid var(--accent);cursor:pointer;
+    box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;
+    border:3px solid var(--accent);cursor:pointer}
+  input[type=checkbox]{-webkit-appearance:none;appearance:none;width:20px;height:20px;vertical-align:-4px;cursor:pointer;
+    border:1px solid var(--line2);border-radius:6px;background:var(--field-bg);transition:.12s}
+  input[type=checkbox]:checked{border-color:transparent;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' d='M3 8.5l3.2 3.2L13 4.6'/%3E%3C/svg%3E"), linear-gradient(145deg,var(--accent),var(--accent-2));
+    background-repeat:no-repeat;background-position:center;background-size:80%,cover}
+  .run-label{display:flex;align-items:center;gap:9px;margin:12px 0 0;font-size:14px;color:var(--txt);cursor:pointer;text-transform:none;letter-spacing:0}
+  .run-label input{margin:0}
+
+  .chip{display:inline-flex;gap:6px;align-items:center;background:rgba(0,0,0,.3);border:1px solid var(--line);
+    border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+  .program{list-style:none;margin:10px 0 0;padding:0;min-height:40px}
+  .program li{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.3);border:1px solid var(--line);
+    border-radius:11px;padding:8px 9px;margin-bottom:7px;font-size:14px;animation:pop .18s ease}
+  @keyframes popIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+  @keyframes readyPop{0%{transform:scale(.7)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
+  @keyframes emitIn{from{opacity:0}to{opacity:1}}
+  @keyframes aimIn{from{transform:translate(-50%,-50%) scale(.9);opacity:.4}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+  .program li .idx{color:var(--ink-accent);background:linear-gradient(145deg,var(--accent),var(--accent-2));
+    width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:800;flex:0 0 auto;text-align:center}
+  .program li .name{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .program li .op{color:var(--muted);font-size:11px;font-family:ui-monospace,monospace}
+  .program li button{padding:5px 9px;font-size:12px;flex:0;border-radius:8px}
+  .empty{color:var(--muted);font-style:italic;font-size:13px;padding:10px 4px;text-align:center}
+  .program li.flashing{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 18px -4px var(--glow)}
+  .program li .ico{flex:0 0 auto;font-size:15px}
+  .program li .mini{padding:5px 7px;font-size:12px;flex:0 0 auto;border-radius:8px;line-height:1}
+  /* segmented + chips */
+  .chip-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(255,204,109,.1)}
+  .chip-btn.capped{border-color:var(--danger);color:var(--danger);background:rgba(248,81,73,.12)}
+  .prog-meta.capped-meta{color:var(--danger)}
+  #specialChips .chip-btn{flex:1 1 44%}
+  /* program zone — accented inset */
+  .prog-zone{margin-top:16px;border:1px solid rgba(255,204,109,.28);border-radius:14px;padding:13px;
+    background:rgba(255,204,109,.05)}
+  .prog-zone .prog-head{margin-top:0}
+  .prog-head{display:flex;justify-content:space-between;align-items:center;margin-top:18px;
+    font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;font-weight:700}
+  .prog-meta{text-transform:none;letter-spacing:0;color:var(--accent);font-weight:600}
+  .tagchip{background:var(--surface);border:1px solid var(--line2);border-radius:999px;
+    padding:8px 13px;font-size:13px;color:var(--txt);display:inline-flex;gap:8px;align-items:center;cursor:pointer;font-weight:500}
+  .tagchip.preset{border-color:rgba(255,204,109,.32)}
+  .tagchip .x{color:var(--muted);font-size:12px}
+  .tagchip .x:hover{color:var(--danger)}
+
+  canvas{width:100%;height:96px;background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:12px;margin-top:8px}
+  .note{font-size:12.5px;color:var(--muted);margin-top:11px;line-height:1.5}
+  /* compatibility banner → shared .notice-bar in ff.css (compact bar at the very top) */
+  /* credits */
+  /* hold-to-shine button */
+  .holdlight{width:100%;font-size:16px;padding:16px;margin-top:14px;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;transition:.12s}
+  .holdlight.lit{filter:brightness(1.12);box-shadow:0 0 0 3px var(--glow),0 0 34px 4px var(--glow)}
+  /* info button + collapsible help */
+  .warn{display:flex;gap:10px;background:linear-gradient(180deg,rgba(255,180,30,.1),rgba(255,180,30,.04));
+    border:1px solid rgba(255,180,30,.3);padding:13px 15px;border-radius:14px;font-size:13.5px;color:var(--warn-ink)}
+  .warn::before{content:"💡";flex:0 0 auto}
+  .warn.red{border-color:rgba(248,81,73,.35);background:linear-gradient(180deg,rgba(248,81,73,.1),rgba(248,81,73,.04));color:var(--danger-ink)}
+  .warn.red::before{content:"⚠️"}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* full-screen emitter */
+  #emitter{position:fixed;inset:0;background:#000;display:none;z-index:9999;cursor:none}
+  #emitter.show{display:block;animation:emitIn .3s ease}
+  #emitter.show .target{animation:aimIn .42s cubic-bezier(.2,.8,.25,1)}
+  #emitter #camView{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000}
+  #emitter .target{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);z-index:1;
+    width:170px;height:170px;border:2px solid var(--brand-2-d);border-radius:18px;
+    box-shadow:0 0 0 9999px #000, 0 0 22px rgba(var(--brand-rgb),.55) inset;
+    color:#fff;font-size:12px;letter-spacing:.5px;text-transform:uppercase;pointer-events:none}
+  #emitter .target span{position:absolute;top:calc(100% + 12px);left:50%;transform:translateX(-50%);
+    white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+  #emitter .aim-glow{position:absolute;top:46%;left:50%;width:272px;height:272px;border-radius:30px;z-index:2;pointer-events:none;
+    transform:translate(-50%,-50%) scale(1);opacity:0;
+    box-shadow:0 0 22px 1px rgba(var(--brand-rgb),.6), 0 0 46px 10px rgba(var(--brand-rgb),.32),
+      inset 0 0 22px 1px rgba(var(--brand-rgb),.6), inset 0 0 40px 8px rgba(var(--brand-rgb),.3)}
+  #emitter .hud{position:absolute;left:18px;bottom:18px;z-index:2;color:#fff;font-size:13px;
+    font-family:ui-monospace,monospace;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+  #emitter .emit-steps{position:absolute;top:24px;left:50%;transform:translateX(-50%);z-index:2;
+    width:min(86%,320px);height:120px;overflow:hidden;
+    -webkit-mask:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent);
+    mask:linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent)}
+  #emitter .emit-track{display:flex;flex-direction:column;transition:transform .35s ease}
+  #emitter .erow{height:40px;flex:0 0 40px;display:flex;align-items:center;justify-content:center;gap:9px;
+    color:#fff;font-size:14px;opacity:0;transition:opacity .3s ease;text-shadow:0 1px 4px rgba(0,0,0,.95)}
+  #emitter .erow.cur{opacity:1;font-weight:700}
+  #emitter .erow .ei{font-size:16px}
+  #emitter .emit-wave{position:absolute;left:0;right:0;bottom:130px;height:44px;z-index:2;overflow:hidden;
+    -webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);
+    mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+  #emitter .emit-wave canvas{position:absolute;top:0;left:0;height:100%;will-change:transform}
+  #emitter .escbtn{position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;
+    background:linear-gradient(145deg,var(--accent),var(--accent-2));color:var(--ink-accent);border:none;font-weight:700;
+    padding:12px 30px;border-radius:11px;box-shadow:0 8px 22px -10px var(--glow)}
+  #countdown{position:fixed;left:0;right:0;top:calc(46% - 150px);z-index:10000;display:none;pointer-events:none;
+    text-align:center;color:var(--brand-2-d);font-size:36px;font-weight:700;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    text-shadow:0 0 6px rgba(var(--brand-rgb),.55)}
+  #countdown.show{display:block}
+
+  /* tutorial / onboarding */
+  .topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;
+    padding:12px 20px;background:rgba(10,12,16,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line)}
+  .brand{display:inline-flex;align-items:center;gap:2px;
+    font-family:"Death Star",-apple-system,sans-serif;font-weight:400;letter-spacing:1.5px;font-size:20px;line-height:1.15;padding:2px 0;
+    background:linear-gradient(110deg,var(--brand-2-d) 0%,var(--brand-2) 38%,var(--brand-sheen) 50%,var(--brand-2) 62%,var(--brand-2-d) 100%);background-size:260% 100%;
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:glint 6s ease-in-out infinite;
+    filter:drop-shadow(0 0 3px rgba(var(--brand-rgb),.32));transform:translateY(2px)}
+  .brand-bolt,.tut-bolt{flex:0 0 auto;display:inline-block;
+    background:linear-gradient(110deg,var(--brand-2-d) 0%,var(--brand-2) 38%,var(--brand-sheen) 50%,var(--brand-2) 62%,var(--brand-2-d) 100%);background-size:260% 100%;
+    animation:glint 6s ease-in-out infinite;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2' fill='%23000'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2' fill='%23000'/%3E%3C/svg%3E") center/contain no-repeat}
+  .brand-bolt{width:30px;height:30px;filter:drop-shadow(0 0 3px rgba(var(--brand-rgb),.45))}
+  .tut-bolt{width:1.35em;height:1.35em}
+
+  /* welcome / onboarding (shown once) */
+  .tut{position:fixed;inset:0;z-index:8000;display:flex;align-items:center;justify-content:center;padding:18px;
+    background:rgba(6,8,12,.62);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+  .tut.hidden{display:none}
+  .tut-card{width:100%;max-width:420px;max-height:calc(100dvh - 36px);overflow-y:auto;-webkit-overflow-scrolling:touch;
+    text-align:center;border-radius:22px;padding:26px 22px;border:1px solid rgba(255,255,255,.12);
+    box-shadow:0 30px 90px -20px rgba(0,0,0,.92);animation:popIn .32s ease;
+    background:
+      radial-gradient(ellipse 95% 78% at 50% 30%, transparent 28%, rgba(6,8,12,.74) 78%, var(--bg) 100%),
+      linear-gradient(rgba(6,8,12,.45),rgba(6,8,12,.86)),
+      url("bg.jpg") center/cover no-repeat var(--bg)}
+  .tut-logo{display:inline-flex;align-items:center;gap:.08em;
+    font-family:"Death Star",-apple-system,sans-serif;font-weight:400;letter-spacing:1.5px;
+    font-size:24px;line-height:1.1;white-space:nowrap;margin-bottom:8px;
+    background:linear-gradient(110deg,var(--brand-2-d) 0%,var(--brand-2) 38%,var(--brand-sheen) 50%,var(--brand-2) 62%,var(--brand-2-d) 100%);background-size:260% 100%;
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:glint 6s ease-in-out infinite;
+    filter:drop-shadow(0 0 3px rgba(var(--brand-rgb),.32))}
+  .tut-sub{margin-bottom:22px}  /* visual style shared from ff.css */
+  .tut-steps{list-style:none;margin:0 0 30px;padding:0;display:flex;flex-direction:column;gap:11px}
+  .tut-steps li{display:flex;gap:12px;align-items:center;text-align:left;font-size:14px;line-height:1.4;height:92px;
+    background:rgba(13,17,23,.66);border:1px solid var(--surface-hi);border-radius:13px;padding:12px 14px;overflow:hidden;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:riseIn var(--dur-in) var(--ease) both}
+  .tut-steps li:nth-child(1){animation-delay:.12s}
+  .tut-steps li:nth-child(2){animation-delay:.22s}
+  .tut-steps li:nth-child(3){animation-delay:.32s}
+  .tut-steps .n{flex:0 0 auto;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:14px;color:var(--ink-accent);background:linear-gradient(145deg,var(--accent),var(--accent-2))}
+  .tut-steps b{color:#fff}
+  .tut .primary{width:100%;font-size:16px;padding:14px;margin-bottom:6px}
+  .tut #torchStatus{text-align:center;min-height:0;margin:0;color:var(--ink-modal)}
+  .tut #torchStatus:not(:empty){margin:8px 0 2px}
+  .tut-close{display:block;margin:2px auto 0;background:transparent;border:none;color:var(--ink-modal);font-size:14px;padding:8px}
+  /* flash warning modal */
+  .warn-modal{position:fixed;inset:0;z-index:8500;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:rgba(6,8,12,.74);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+  .warn-modal.hidden{display:none}
+  .warn-card{width:100%;max-width:380px;border:1px solid var(--line2);border-radius:20px;padding:24px 22px;text-align:center;
+    background:var(--pop-bg);box-shadow:0 30px 80px -20px rgba(0,0,0,.9)}
+  .warn-title{font-size:21px;font-weight:700;line-height:1.25;margin-bottom:14px;color:var(--txt)}
+  .warn-card p{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 20px}
+  .warn-card .primary{width:100%;font-size:15px;padding:13px}
+
+  details{margin-top:20px;border:1px solid transparent;border-radius:var(--radius);padding:14px 18px;
+    background:
+      linear-gradient(var(--panel),var(--panel)) padding-box,
+      linear-gradient(160deg, rgba(255,255,255,.22), var(--surface) 40%, rgba(255,255,255,.02) 100%) border-box;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  summary{cursor:pointer;color:var(--brand-2-d);font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;list-style:none;
+    display:flex;align-items:center;justify-content:space-between}
+  summary::after{content:"";width:8px;height:8px;flex:0 0 auto;border-right:2px solid var(--brand-2-d);border-bottom:2px solid var(--brand-2-d);
+    transform:rotate(45deg) translateY(-2px);transition:transform .18s}
+  details[open] summary::after{transform:rotate(225deg) translate(-1px,-1px)}
+  summary::-webkit-details-marker{display:none}
+  .wiki-cta{display:inline-flex;align-items:center;gap:8px;margin-top:4px;text-decoration:none;
+    font-size:13.5px;color:var(--accent);border:1px solid var(--line2);border-radius:999px;
+    padding:10px 16px;transition:.15s}
+  .wiki-cta:hover{border-color:var(--accent);background:var(--surface)}
+  .wiki-cta .arr{font-weight:800}
+  /* built-in programs as panels */
+  .biprog{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+  .bp-item{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .bp-item.open{border-color:var(--brand-2)}
+  .bp{display:flex;gap:11px;align-items:center;height:52px;overflow:hidden;background:transparent;border:0;width:100%;
+    padding:8px 12px;cursor:pointer;text-align:left;color:inherit;font:inherit;
+    outline:none;-webkit-tap-highlight-color:transparent;transition:background .3s ease}
+  .bp:focus,.bp:focus-visible{outline:none}
+  .bp:active{background:var(--surface);transition:background 0s}
+  .bp-n{flex:0 0 auto;width:25px;height:25px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:13px;color:var(--brand-ink);background:linear-gradient(145deg,var(--brand-2),var(--brand-2-d))}
+  .bp .t{display:flex;flex-direction:column;gap:2px;font-size:13.5px;line-height:1.4}
+  .bp .t b{color:var(--txt)}
+  .bp .t span{color:var(--muted)}
+  .bp-caret{margin-left:auto;flex:0 0 auto;width:9px;height:9px;border-right:2px solid var(--muted);
+    border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+  .bp-item.open .bp-caret{transform:rotate(225deg) translate(-1px,-1px);border-color:var(--brand-2)}
+  .bp-body{max-height:0;overflow:hidden;transition:max-height .28s ease}
+  .bp-vid{padding:0 12px 12px}
+  .bp-vid video{width:100%;aspect-ratio:4/3;border-radius:10px;background:#000;display:block}
+  .bp-tip{margin:9px 2px 2px;font-size:12.5px;color:var(--muted);line-height:1.45;
+    border-top:1px solid rgba(255,255,255,.08);padding-top:9px}
+
+</style>
+</head>
+<body>
+<div id="compatBanner" class="notice-bar hidden">
+  <span><b>Force is too weak on your device!</b> Flash Force needs a phone — open on <b>Android Chrome</b> or <b>iPhone Safari</b>.</span>
+</div>
+<header class="topbar">
+  <div class="brand-menu" id="brandMenu">
+    <button class="brand-trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Choose mode">
+      <span class="brand-bolt" aria-hidden="true"></span>
+      <span class="brand">Flash Force</span>
+      <span class="caret" aria-hidden="true"></span>
+    </button>
+    <div class="brand-pop" role="menu" aria-label="Mode">
+      <a class="mode-item active" href="index.html" role="menuitem" aria-current="page">
+        <span class="mode-name">Flash Force</span>
+        <span class="mode-sub">Phone flashlight</span>
+      </a>
+      <a class="mode-item" href="flash-force-led.html" role="menuitem">
+        <span class="mode-name">Flash Force LED</span>
+        <span class="mode-sub">Hub + LED · Bluetooth</span>
+      </a>
+      <a class="mode-item" href="wiki.html" role="menuitem">
+        <span class="mode-name">Wiki</span>
+        <span class="mode-sub">Reference &amp; protocols</span>
+      </a>
+    </div>
+  </div>
+  <button id="tutOpen" class="tut-open" title="How it works">?</button>
+</header>
+
+
+<!-- WELCOME / ONBOARDING (shown once) -->
+<div id="tutorial" class="tut hidden">
+  <div class="tut-card">
+    <div class="tut-logo"><span class="tut-bolt" aria-hidden="true"></span>Flash Force</div>
+    <div class="tut-sub">Program a LEGO Micro Scout by phone flashlight</div>
+    <ol class="tut-steps">
+      <li><span class="n">1</span><span>Power the brick on in <b>P</b> (program) mode — on power-up it sets its "dark" level from the light around the sensor.</span></li>
+      <li><span class="n">2</span><span>Aim the phone's rear flashlight at the Micro Scout's <b>light sensor</b>, a few cm away, in a dim room.</span></li>
+      <li><span class="n">3</span><span>Tap <b>“Feel the force”</b> to allow camera &amp; flashlight access.</span></li>
+    </ol>
+    <button id="feelForce" class="primary">Feel the force</button>
+    <div id="torchStatus" class="note"></div>
+    <button id="tutClose" class="tut-close">Close</button>
+  </div>
+</div>
+
+<!-- FLASH WARNING (shown once before first camera view) -->
+<div id="flashWarn" class="warn-modal hidden">
+  <div class="warn-card">
+    <div class="warn-title">Force is very strong in your flash!</div>
+    <p>The next screen rapidly flashes a <b>very bright light</b>. Keep it pointed at the Micro Scout's sensor, don't stare straight into it, and sit this one out if fast-flashing lights bother you. Max brightness, dim room — best results, Padawan.</p>
+    <button id="flashWarnOk" class="primary">May the force be with you</button>
+  </div>
+</div>
+
+<main>
+  <div class="grid" id="cmdGrid">
+    <!-- SINGLE COMMAND -->
+    <section class="panel">
+      <h2>Commands <button class="info-btn" type="button" title="Info">i</button></h2>
+      <div class="info-body">
+        Sends one command instantly. For timed moves and sequences, use the Program builder below.
+        <br><br>
+        <b>Motor</b> — runs the motor forward or back.<br>
+        <b>Beep</b> — plays a sound.<br>
+        <b>Run</b> — plays the program stored in the brick.<br>
+        <b>Delete</b> — clears the stored program.
+      </div>
+      <div id="singleCmd"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="sendSingle">Send</button>
+      </div>
+    </section>
+
+    <!-- PROGRAM -->
+    <section class="panel">
+      <h2>Program builder <button class="info-btn" type="button" title="Info">i</button></h2>
+      <div class="info-body">
+        Build a sequence of up to <b>15</b> steps, then <b>Flash program</b> to send it to the brick (it replaces the old one). Keep <b>Run after flash</b> on to play it right away.
+        <br><br>
+        <b>Wait light</b> — pauses until it sees a change in light.<br>
+        <b>Seek light</b> — spins until it finds bright light, then faces it.<br>
+        <b>Code</b> — sends a signal to another brick; does nothing on its own.<br>
+        <b>Keep alive</b> — stops the brick from auto-powering-down (keeps it awake).
+      </div>
+      <div class="prog-zone">
+        <div class="prog-head"><label class="run-label" style="margin:0"><input type="checkbox" id="autoRun" checked> Run after flash</label><span id="progMeta" class="prog-meta">0/15</span></div>
+        <ul class="program" id="programList"><li class="empty" id="emptyHint">No steps yet. Each new program replaces the one stored in the brick.</li></ul>
+
+        <div class="row" style="margin-top:10px">
+          <button class="brand2" id="sendProgram" style="flex:2">Flash program</button>
+          <button class="ghost" id="clearProgram">Clear</button>
+        </div>
+      </div>
+
+      <label>Add motor move</label>
+      <div class="seg" id="dirSeg">
+        <button type="button" class="seg-btn active" data-dir="0">Forward</button>
+        <button type="button" class="seg-btn" data-dir="1">Reverse</button>
+      </div>
+      <div class="chips" id="durChips">
+        <button type="button" class="chip-btn" data-dur="0">0.5s</button>
+        <button type="button" class="chip-btn" data-dur="1">1s</button>
+        <button type="button" class="chip-btn" data-dur="2">2s</button>
+        <button type="button" class="chip-btn" data-dur="3">5s</button>
+      </div>
+
+      <label>Add beep</label>
+      <div class="chips" id="beepChips">
+        <button type="button" class="chip-btn" data-code="24">1</button>
+        <button type="button" class="chip-btn" data-code="25">2</button>
+        <button type="button" class="chip-btn" data-code="26">3</button>
+        <button type="button" class="chip-btn" data-code="27">4</button>
+        <button type="button" class="chip-btn" data-code="28">5</button>
+      </div>
+
+      <label>Add action</label>
+      <div class="chips" id="specialChips" style="flex-wrap:wrap">
+        <button type="button" class="chip-btn" data-code="29">⏳ Wait light</button>
+        <button type="button" class="chip-btn" data-code="30">🔦 Seek light</button>
+        <button type="button" class="chip-btn" data-code="31">📡 Code</button>
+        <button type="button" class="chip-btn" data-code="32">⏰ Keep alive</button>
+      </div>
+
+      <label>Presets</label>
+      <div id="presetChips" class="chips" style="flex-wrap:wrap"></div>
+    </section>
+  </div>
+
+  <!-- PLAY WITH BUILT-IN PROGRAMS -->
+  <section class="panel" id="builtinBox" style="margin-top:20px">
+    <h2>Play with built-in programs <button class="info-btn" type="button" title="Info">i</button></h2>
+    <div class="info-body">
+      Besides <b>P</b> (programming), the brick has 7 ready-made programs on the mode dial. Pick a number, press <b>Run</b>, and play — modes 3–7 react to your phone's flashlight. Hold the button below to shine the light.
+    </div>
+    <div class="biprog" id="biprog">
+      <div class="bp-item">
+        <button class="bp" type="button"><span class="bp-n">1</span><div class="t"><b>One Direction</b><span>Drives the motor one way.</span></div><span class="bp-caret"></span></button>
+        <div class="bp-body"><div class="bp-vid"><video preload="none" controls playsinline poster="programs/prog1.jpg" data-src="programs/prog1.mp4"></video></div></div>
+      </div>
+      <div class="bp-item">
+        <button class="bp" type="button"><span class="bp-n">2</span><div class="t"><b>Two Directions</b><span>Drives back and forth.</span></div><span class="bp-caret"></span></button>
+        <div class="bp-body"><div class="bp-vid"><video preload="none" controls playsinline poster="programs/prog2.jpg" data-src="programs/prog2.mp4"></video></div></div>
+      </div>
+      <div class="bp-item">
+        <button class="bp" type="button"><span class="bp-n">3</span><div class="t"><b>Light Follower</b><span>Spins to find light, then faces it.</span></div><span class="bp-caret"></span></button>
+        <div class="bp-body"><div class="bp-vid"><video preload="none" controls playsinline poster="programs/prog3.jpg" data-src="programs/prog3.mp4"></video></div></div>
+      </div>
+      <div class="bp-item">
+        <button class="bp" type="button"><span class="bp-n">4</span><div class="t"><b>Light Control</b><span>A flash starts/stops the motor.</span></div><span class="bp-caret"></span></button>
+        <div class="bp-body"><div class="bp-vid"><video preload="none" controls playsinline poster="programs/prog4.jpg" data-src="programs/prog4.mp4"></video><p class="bp-tip">💡 No phone needed to see it react: point a <b>TV remote</b> at the brick and press buttons — its (invisible) infrared trips this program. The Micro Scout's sensor sees IR too, not just visible light.</p></div></div>
+      </div>
+      <div class="bp-item">
+        <button class="bp" type="button"><span class="bp-n">5</span><div class="t"><b>Standby</b><span>Sleeps; a light flash wakes it.</span></div><span class="bp-caret"></span></button>
+        <div class="bp-body"><div class="bp-vid"><video preload="none" controls playsinline poster="programs/prog5.jpg" data-src="programs/prog5.mp4"></video></div></div>
+      </div>
+      <div class="bp-item">
+        <button class="bp" type="button"><span class="bp-n">6</span><div class="t"><b>Alarm</b><span>Reacts when the light changes.</span></div><span class="bp-caret"></span></button>
+        <div class="bp-body"><div class="bp-vid"><video preload="none" controls playsinline poster="programs/prog6.jpg" data-src="programs/prog6.mp4"></video></div></div>
+      </div>
+      <div class="bp-item">
+        <button class="bp" type="button"><span class="bp-n">7</span><div class="t"><b>Handshake</b><span>Beeps, waits for a light reply.</span></div><span class="bp-caret"></span></button>
+        <div class="bp-body"><div class="bp-vid"><video preload="none" controls playsinline poster="programs/prog7.jpg" data-src="programs/prog7.mp4"></video></div></div>
+      </div>
+    </div>
+    <button id="holdLight" class="primary holdlight" type="button">Hold to Flash Force</button>
+  </section>
+
+  <!-- SETTINGS -->
+  <details id="settingsBox">
+    <summary>Settings</summary>
+    <label>Timing <span id="unitVal" class="mono">24</span>ms <span class="lbl-hint">(adjust if the Scout doesn't respond to commands)</span></label>
+    <input type="range" id="scale" min="1.05" max="1.35" step="0.05" value="1.2" style="width:100%">
+    <label style="margin-top:12px">Delay before start</label>
+    <div id="countdownSel"></div>
+  </details>
+
+  <details>
+    <summary>How it works?</summary>
+    <p class="note" style="margin-top:12px">
+      The LEGO Micro Scout (from the Star Wars Droid Developer &amp; Dark Side Developer Kits) has a light sensor on top. It's programmed over
+      <b>VLL — Visible Light Link</b>: you flash light at that sensor and the brick reads it.
+    </p>
+    <p class="note">
+      VLL was LEGO's trick for sending commands as light — the same codes drive the Code Pilot's barcodes and can be
+      beamed by an RCX with the 2.0 firmware. Each command is a 10-bit frame: a 7-bit value (0–127) plus a 3-bit
+      checksum, sent most-significant bit first and wrapped in a start and stop signal. A <b>short</b> pulse means one
+      bit, a <b>long</b> pulse the other — so the brick turns the rhythm of light into a number, then acts on it.
+    </p>
+    <p class="note">
+      Flash Force uses your phone's torch as the light. It blinks on and off in a precise pattern — short and long
+      pulses ~20–40 ms each — and every pattern is a number the Scout understands as a command.
+    </p>
+    <p class="note" style="margin-bottom:10px">Full protocol, opcode table and emitter guides live in the wiki:</p>
+    <a class="wiki-cta" href="wiki.html">📖 Open Wiki <span class="arr">→</span></a>
+  </details>
+
+
+  <footer class="credits">
+    <div class="cr-by">Created by <b>Mirrorbricks</b> and <b>Claude</b></div>
+    <div class="cr-links">
+      <a href="https://www.instagram.com/mirrorbricks/" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://www.youtube.com/@mirrorbricks" target="_blank" rel="noopener">YouTube</a>
+      <a href="https://rebrickable.com/users/mirrorbricks/" target="_blank" rel="noopener">Rebrickable</a>
+      <a href="https://github.com/abuznenko-commits/FlashForce" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <div class="cr-legal">LEGO® is a trademark of the LEGO Group of companies which does not sponsor, authorize, or endorse this site.</div>
+  </footer>
+</main>
+
+<!-- EMITTER -->
+<div id="emitter">
+  <video id="camView" playsinline muted autoplay></video>
+  <div class="emit-steps"><div class="emit-track" id="emitTrack"></div></div>
+  <div class="target"><span>aim sensor</span></div>
+  <i class="aim-glow"></i>
+  <div class="emit-wave"><canvas id="waveCv" height="120"></canvas></div>
+  <button class="escbtn" id="abortBtn">Stop</button>
+</div>
+<div id="countdown"></div>
+
+<script>
+/* ---------- VLL opcodes (cross-checked vs Michiel Tiller's rcxvll.nqh, tested on a real Micro Scout) ---------- */
+const SCRIPT = [ // script commands 16–32 (stored in the program)
+  [16,"Motor forward 0.5 s"],[17,"Motor forward 1 s"],[18,"Motor forward 2 s"],[19,"Motor forward 5 s"],
+  [20,"Motor reverse 0.5 s"],[21,"Motor reverse 1 s"],[22,"Motor reverse 2 s"],[23,"Motor reverse 5 s"],
+  [24,"Beep 1"],[25,"Beep 2"],[26,"Beep 3"],[27,"Beep 4"],[28,"Beep 5"],
+  [29,"Wait for light"],[30,"Seek light"],[31,"Code"],[32,"Keep alive"]
+];
+const DIRECT = [ // direct commands (execute immediately)
+  [0,"Motor forward"],[1,"Motor reverse"],
+  [4,"Beep 1"],[5,"Beep 2"],[6,"Beep 3"],[7,"Beep 4"],[8,"Beep 5"],
+  [33,"Run stored program"],[34,"Delete stored program"]
+];
+const ALL = [...DIRECT,...SCRIPT].sort((a,b)=>a[0]-b[0]);
+// Codes that actually take effect immediately on a Micro Scout.
+// No working direct "stop motor": neither 10 (rcxvll.nqh) nor 15 (elecbrick) did anything on the device.
+const DIRECT_REAL = [
+  [0,"Motor forward"],[1,"Motor reverse"],
+  [4,"Beep 1"],[5,"Beep 2"],[6,"Beep 3"],[7,"Beep 4"],[8,"Beep 5"],
+  [33,"Run stored program"],[34,"Delete stored program"]
+];
+
+/* ---------- Encode to waveform ---------- */
+function checksum(n){ return 7 - ((n + (n>>2) + (n>>4)) & 7); }
+function bits(val,len){ const a=[]; for(let i=len-1;i>=0;i--) a.push((val>>i)&1); return a; }
+
+// returns array of segments {on:bool, dur:ms}
+function waveform(code, scale){
+  const u = 20*scale, thick = 40*scale;
+  const segs = [];
+  segs.push({on:true, dur:400*scale});           // init
+  segs.push({on:false, dur:u});                   // start bit
+  const stream = [...bits(checksum(code),3), ...bits(code,7)];
+  for(const b of stream){
+    if(b===0){ segs.push({on:true,dur:thick}); segs.push({on:false,dur:u}); }
+    else     { segs.push({on:true,dur:u});     segs.push({on:false,dur:thick}); }
+  }
+  // stop
+  segs.push({on:true, dur:u});
+  segs.push({on:false,dur:3*u});
+  segs.push({on:true, dur:6*u});
+  segs.push({on:false,dur:u});
+  return segs;
+}
+function totalMs(segs){ return segs.reduce((s,x)=>s+x.dur,0); }
+
+/* ---------- Playback ---------- */
+const emitter = document.getElementById('emitter');
+const emitHud = document.getElementById('emitHud');
+const countdownEl = document.getElementById('countdown');
+const emitTrack = document.getElementById('emitTrack');
+const EROW = 40;
+function buildEmitSteps(codes){
+  emitTrack.innerHTML = codes.map(c=>{
+    const name=(ALL.find(x=>x[0]===c)||[c,'?'])[1];
+    return `<div class="erow"><span class="ei">${stepIcon(c)}</span><span>${name}</span></div>`;
+  }).join('');
+}
+function scrollEmit(i){
+  emitTrack.style.transform='translateY('+((1-i)*EROW)+'px)';
+  [...emitTrack.children].forEach((r,idx)=>r.classList.toggle('cur', idx===i));
+}
+const waveCv = document.getElementById('waveCv');
+const PXPMS = 0.18; // tape px per millisecond
+// builds the whole-program signal tape (time increases leftward so it scrolls L→R), returns total ms
+function buildProgramTape(codes){
+  const segs=[]; let total=0;
+  codes.forEach((c,i)=>{
+    const w=waveform(c, S||1); w.forEach(s=>segs.push(s)); total+=totalMs(w);
+    if(i<codes.length-1){ segs.push({on:false,dur:600}); total+=600; } // separator gap
+  });
+  const Wpx=Math.max(1,Math.round(total*PXPMS));
+  waveCv.width=Wpx*2; waveCv.height=120; waveCv.style.width=Wpx+'px';
+  const ctx=waveCv.getContext('2d'); const W=waveCv.width,H=waveCv.height;
+  ctx.clearRect(0,0,W,H);
+  const hi=20, lo=H-20; ctx.lineWidth=5; ctx.lineJoin='round';
+  ctx.beginPath(); let t=0, started=false;
+  for(const s of segs){
+    const x1=W-(t/total)*W, x2=W-((t+s.dur)/total)*W, y=s.on?hi:lo;
+    if(!started){ ctx.moveTo(x1,y); started=true; } else ctx.lineTo(x1,y);
+    ctx.lineTo(x2,y); t+=s.dur;
+  }
+  ctx.strokeStyle='var(--go)'; ctx.shadowColor='rgba(57,211,83,.8)'; ctx.shadowBlur=9; ctx.stroke();
+  return { total, Wpx };
+}
+let aborted = false;
+
+function colorFor(on){
+  return on ? '#ffffff' : '#000000';
+}
+
+/* ---------- Light source (torch / screen) ---------- */
+let lightSource = 'torch';
+let torchTrack = null;
+let torchStream = null;
+const torchStatus = document.getElementById('torchStatus');
+
+async function enableTorch(){
+  if(torchTrack && torchTrack.readyState==='live') return true;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    torchStatus.textContent='⚠ getUserMedia not available in this browser.'; return false;
+  }
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' } });
+    const track = stream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if(!caps.torch){
+      torchStatus.textContent='⚠ This device/browser can’t control the flashlight from the web (try Android Chrome or iPhone Safari).';
+      track.stop(); return false;
+    }
+    torchTrack = track; torchStream = stream;
+    torchStatus.textContent='✅ Flashlight ready. Point it at the sensor and send a command.';
+    return true;
+  }catch(err){
+    torchStatus.textContent='⚠ Camera permission denied or unavailable: '+err.message;
+    return false;
+  }
+}
+/* ---------- tutorial / onboarding ---------- */
+const tut=document.getElementById('tutorial');
+function showTut(){ tut.classList.remove('hidden'); }
+function hideTut(){ tut.classList.add('hidden'); try{ localStorage.setItem('ff_tut_seen','1'); }catch(e){} }
+document.getElementById('tutOpen').onclick=showTut;
+document.getElementById('tutClose').onclick=hideTut;
+const feelBtn=document.getElementById('feelForce');
+feelBtn.onclick=async()=>{
+  const orig=feelBtn.textContent;
+  feelBtn.textContent='…';
+  const ok=await enableTorch();
+  if(ok){
+    document.getElementById('torchStatus').textContent=''; // keep size stable, no extra line
+    feelBtn.textContent='✅ Flashlight ready!';
+    feelBtn.style.animation='readyPop .4s ease';
+    setTimeout(hideTut, 900);
+  }else{
+    feelBtn.textContent=orig; // error shows in the status line below
+  }
+};
+// show the welcome screen once on first visit
+let seen=false; try{ seen=localStorage.getItem('ff_tut_seen')==='1'; }catch(e){}
+if(!seen) showTut();
+
+// ===== Faithful port of adriansieber.com Swift implementation =====
+// torchOn / torchOff
+function setLight(on){
+  if(lightSource==='torch' && torchTrack){
+    torchTrack.applyConstraints({ advanced:[{ torch: !!on }] }).catch(()=>{});
+    emitter.style.background = on ? '#241a00' : '#000000'; // dim on-screen hint only
+  }else{
+    emitter.style.background = colorFor(on);
+  }
+}
+
+// sleepMs (scaled by the timing-scale slider; 1.0× = exact article values)
+let S = 1;
+function sleepMs(ms){ return new Promise(r=>setTimeout(r, ms*S)); }
+function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+// vllInit / vllStart / vll0 / vll1 / vllEnd — exact timings from the article
+async function vllInit(){ setLight(true);  await sleepMs(400); }
+async function vllStart(){ setLight(false); await sleepMs(20); }
+async function vll0(){ setLight(true); await sleepMs(40); setLight(false); await sleepMs(20); }
+async function vll1(){ setLight(true); await sleepMs(20); setLight(false); await sleepMs(40); }
+async function vllEnd(){
+  setLight(true);  await sleepMs(20);
+  setLight(false); await sleepMs(60);
+  setLight(true);  await sleepMs(120);
+  setLight(false);
+}
+
+// getChecksum + binaryFlagToBoolList ( (checksum<<7)+number, take 10 bits, reverse = MSB first )
+function getChecksum(n){ return 7 - ((n + (n>>2) + (n>>4)) & 7); }
+function binaryFlagToBoolList(number){
+  const fullNum = (getChecksum(number) << 7) + number;
+  const arr = [];
+  for(let i=0;i<=9;i++) arr.push((fullNum & (1<<i)) !== 0);
+  return arr.reverse();
+}
+async function runBoolList(list){
+  for(const b of list){ if(aborted) return; if(b) await vll1(); else await vll0(); }
+}
+// runCmd: vllInit(); vllStart(); runBoolList(...); vllEnd();
+async function runCmd(cmd){
+  await vllInit(); if(aborted) return;
+  await vllStart(); if(aborted) return;
+  await runBoolList(binaryFlagToBoolList(cmd)); if(aborted) return;
+  await vllEnd();
+}
+
+async function runCountdown(){
+  const n = +document.getElementById('countdownSel').value;
+  const glow=document.querySelector('#emitter .aim-glow');
+  if(!n){ if(glow) glow.style.opacity='0'; return; }
+  if(glow){
+    glow.style.transition='none'; glow.style.opacity='1'; glow.style.transform='translate(-50%,-50%) scale(1)';
+    void glow.offsetWidth; // reflow
+    glow.style.transition='transform '+(n*0.8)+'s linear';
+    glow.style.transform='translate(-50%,-50%) scale(0.6)';
+  }
+  countdownEl.classList.add('show');
+  for(let i=n;i>0;i--){ countdownEl.textContent=i; await sleep(800); if(aborted){countdownEl.classList.remove('show');if(glow)glow.style.opacity='0';return;} }
+  countdownEl.classList.remove('show');
+  if(glow){ glow.style.transition='none'; glow.style.opacity='0'; }
+}
+
+function ensureFlashWarning(){
+  return new Promise(res=>{
+    let seen=false; try{ seen=localStorage.getItem('ff_flashwarn_seen')==='1'; }catch(e){}
+    if(seen){ res(); return; }
+    const m=document.getElementById('flashWarn');
+    m.classList.remove('hidden');
+    document.getElementById('flashWarnOk').onclick=()=>{
+      m.classList.add('hidden');
+      try{ localStorage.setItem('ff_flashwarn_seen','1'); }catch(e){}
+      res();
+    };
+  });
+}
+
+async function transmit(codes, opts){
+  opts = opts || {};
+  await ensureFlashWarning();
+  if(lightSource==='torch'){
+    const ok = await enableTorch();
+    if(!ok){ alert('Flashlight unavailable. Tap “Feel the force” and allow camera access.'); return; }
+  }
+  aborted=false;
+  S = +document.getElementById('scale').value;
+  emitter.classList.add('show');
+  const camView=document.getElementById('camView');
+  if(torchStream){ camView.style.display='block'; try{ camView.srcObject=torchStream; camView.play(); }catch(e){} }
+  else { camView.style.display='none'; }
+  buildEmitSteps(codes);
+  emitTrack.style.transition='none'; scrollEmit(0); void emitTrack.offsetWidth; emitTrack.style.transition='';
+  const tape=buildProgramTape(codes);
+  const cx=window.innerWidth/2;
+  waveCv.style.transition='none'; waveCv.style.transform='translateX('+(cx-tape.Wpx)+'px)';
+  setLight(false);
+  if(document.documentElement.requestFullscreen){
+    try{ await document.documentElement.requestFullscreen(); }catch(e){}
+  }
+  await runCountdown();
+  // scroll the whole tape L→R over the full flashing duration (current moment stays at screen center)
+  void waveCv.offsetWidth;
+  waveCv.style.transition='transform '+tape.total+'ms linear';
+  waveCv.style.transform='translateX('+cx+'px)';
+  for(let i=0;i<codes.length;i++){
+    if(aborted) break;
+    const code=codes[i];
+    if(opts.onStep) opts.onStep(i);
+    scrollEmit(i);
+    await runCmd(code);
+    if(i<codes.length-1){ setLight(false); await sleep(600); } // separator between commands
+  }
+  setLight(false);
+  await sleep(300);
+  endTransmit();
+}
+function endTransmit(){
+  aborted=true;
+  setLight(false);
+  emitter.classList.remove('show');
+  document.querySelectorAll('#programList li.flashing').forEach(l=>l.classList.remove('flashing'));
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+}
+
+/* ---------- UI: custom dropdown (grey number + white name, portaled to body) ---------- */
+const csInstances=[];
+function closeAllCs(){ csInstances.forEach(i=>i.close()); }
+document.addEventListener('click',closeAllCs);
+window.addEventListener('resize',closeAllCs);
+window.addEventListener('scroll',e=>{
+  if(e.target instanceof Element && e.target.closest('.cs-list')) return; // scrolling inside a list
+  closeAllCs();
+}, true);
+
+function makeSelect(el, list, defValue, opts){
+  opts=opts||{};
+  el.classList.add('cs');
+  const map=new Map(list);
+  let value=null;
+  const btn=document.createElement('div'); btn.className='cs-btn';
+  const numEl=document.createElement('span'); numEl.className='cs-num';
+  const nameEl=document.createElement('span'); nameEl.className='cs-name';
+  const caret=document.createElement('span'); caret.className='cs-caret';
+  if(!opts.hideNum) btn.append(numEl);
+  btn.append(nameEl,caret);
+  el.append(btn);
+
+  const listEl=document.createElement('div'); listEl.className='cs-list';
+  document.body.appendChild(listEl); // portal out of any backdrop-filter card
+  for(const [code,name] of list){
+    const opt=document.createElement('div'); opt.className='cs-opt'; opt.dataset.code=code;
+    const nm=document.createElement('span'); nm.className='cs-name'; nm.textContent=name;
+    if(!opts.hideNum){ const n=document.createElement('span'); n.className='cs-num'; n.textContent=code; opt.append(n); }
+    opt.append(nm);
+    opt.addEventListener('click',ev=>{ ev.stopPropagation(); setValue(code); close(); });
+    listEl.append(opt);
+  }
+  listEl.addEventListener('click',ev=>ev.stopPropagation());
+
+  function setValue(v, silent){
+    v=+v; if(!map.has(v)) return;
+    value=v;
+    if(!opts.hideNum) numEl.textContent=v;
+    nameEl.textContent=map.get(v);
+    listEl.querySelectorAll('.cs-opt').forEach(o=>o.classList.toggle('sel', +o.dataset.code===v));
+    if(!silent) el.dispatchEvent(new Event('change'));
+  }
+  function position(){ // always downward
+    const r=btn.getBoundingClientRect();
+    listEl.style.left=r.left+'px';
+    listEl.style.width=r.width+'px';
+    listEl.style.top=(r.bottom+6)+'px';
+    listEl.style.maxHeight=Math.max(150, window.innerHeight-r.bottom-16)+'px';
+  }
+  function open(){ closeAllCs(); listEl.classList.add('show'); el.classList.add('open'); position(); }
+  function close(){ listEl.classList.remove('show'); el.classList.remove('open'); }
+
+  btn.addEventListener('click',ev=>{ ev.stopPropagation(); listEl.classList.contains('show') ? close() : open(); });
+  Object.defineProperty(el,'value',{ get(){return String(value);}, set(v){setValue(v,true);}, configurable:true });
+  setValue(defValue!=null?defValue:list[0][0], true);
+  csInstances.push({el,close});
+}
+
+makeSelect(document.getElementById('singleCmd'), DIRECT_REAL, 4, {hideNum:true}); // default: Beep 1 (link test)
+makeSelect(document.getElementById('countdownSel'), [[0,"No countdown"],[3,"3 seconds"],[5,"5 seconds"]], 3, {hideNum:true});
+
+// ---------- program builder ----------
+const MOTOR_SECS={16:.5,17:1,18:2,19:5,20:.5,21:1,22:2,23:5};
+const PRESETS={
+  'Patrol':[19,23],
+  'Wiggle':[16,20,16,20],
+  'Alarm':[29,16,20,16,20],
+  'Spin':[19,19,19]
+};
+function stepIcon(code){
+  if(code>=16&&code<=23) return '⚙️';
+  if(code>=24&&code<=28) return '🔊';
+  if(code===29) return '⏳';
+  if(code===30) return '🔦';
+  if(code===31) return '📡';
+  if(code===32) return '⏰';
+  if(code===0||code===1) return '⚙️';
+  if(code>=4&&code<=8) return '🔊';
+  if(code===33) return '⚡';
+  if(code===34) return '🗑';
+  return '•';
+}
+function lsGet(k,def){ try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch(e){return def;} }
+function lsSet(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch(e){} }
+
+let program=lsGet('ff_cur',[]);
+let dir=0;
+let keySeq=0;
+let programKeys=program.map(()=>keySeq++); // stable keys for FLIP animation
+const listEl=document.getElementById('programList');
+const emptyHint=document.getElementById('emptyHint');
+const progMeta=document.getElementById('progMeta');
+function save(){ lsSet('ff_cur',program); }
+
+function renderProgram(){
+  listEl.innerHTML='';
+  if(program.length===0){ listEl.appendChild(emptyHint); }
+  else program.forEach((code,i)=>{
+    const name=(SCRIPT.find(x=>x[0]===code)||[code,'?'])[1];
+    const li=document.createElement('li'); li.dataset.i=i; li.dataset.key=programKeys[i];
+    li.innerHTML=`<span class="idx">${i+1}</span><span class="ico">${stepIcon(code)}</span><span class="name">${name}</span>`;
+    const mk=(txt,fn,title)=>{const b=document.createElement('button');b.className='mini';b.textContent=txt;if(title)b.title=title;b.onclick=fn;return b;};
+    li.appendChild(mk('↑',()=>moveStep(i,-1),'Up'));
+    li.appendChild(mk('↓',()=>moveStep(i,1),'Down'));
+    li.appendChild(mk('✕',()=>removeStep(i),'Delete'));
+    listEl.appendChild(li);
+  });
+  const n=program.length;
+  const eff=Math.min(n,15);
+  const capped=n>15;
+  progMeta.textContent = n ? `${eff}/15${capped?' (capped)':''}` : '0/15';
+  progMeta.classList.toggle('capped-meta', capped);
+  save();
+}
+// FLIP: animate rows from their old positions to new ones after a reorder
+function flipRender(mutate){
+  const before=new Map();
+  listEl.querySelectorAll('li[data-key]').forEach(li=>before.set(li.dataset.key, li.getBoundingClientRect().top));
+  mutate(); renderProgram();
+  listEl.querySelectorAll('li[data-key]').forEach(li=>{
+    const old=before.get(li.dataset.key); if(old==null) return;
+    const dy=old-li.getBoundingClientRect().top;
+    if(dy){ li.style.transition='none'; li.style.transform='translateY('+dy+'px)';
+      requestAnimationFrame(()=>{ li.style.transition='transform .22s ease'; li.style.transform=''; }); }
+  });
+}
+function moveStep(i,d){
+  const j=i+d; if(j<0||j>=program.length) return;
+  flipRender(()=>{ [program[i],program[j]]=[program[j],program[i]]; [programKeys[i],programKeys[j]]=[programKeys[j],programKeys[i]]; });
+}
+function removeStep(i){
+  const li=listEl.querySelector('li[data-i="'+i+'"]');
+  if(!li){ program.splice(i,1); programKeys.splice(i,1); renderProgram(); return; }
+  const before=new Map();
+  listEl.querySelectorAll('li[data-key]').forEach(el=>{ if(el!==li) before.set(el.dataset.key, el.getBoundingClientRect().top); });
+  li.style.transition='transform .2s ease, opacity .2s ease';
+  li.style.transform='translateX(42px)'; li.style.opacity='0';
+  setTimeout(()=>{
+    program.splice(i,1); programKeys.splice(i,1); renderProgram();
+    listEl.querySelectorAll('li[data-key]').forEach(el=>{ const old=before.get(el.dataset.key); if(old==null)return;
+      const dy=old-el.getBoundingClientRect().top;
+      if(dy){ el.style.transition='none'; el.style.transform='translateY('+dy+'px)';
+        requestAnimationFrame(()=>{ el.style.transition='transform .2s ease'; el.style.transform=''; }); } });
+  },200);
+}
+// run a mutation, then keep the tapped control under the finger (panel grows "upward")
+function growUp(mutate){
+  const h0=document.documentElement.scrollHeight;
+  mutate();
+  const delta=document.documentElement.scrollHeight-h0;
+  if(delta) window.scrollBy(0,delta);
+}
+function addStepCode(code){ growUp(()=>{ program.push(code); programKeys.push(keySeq++); renderProgram(); }); }
+
+// quick add: direction + duration chips
+document.querySelectorAll('#dirSeg .seg-btn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#dirSeg .seg-btn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); dir=+b.dataset.dir;
+}));
+document.querySelectorAll('#durChips .chip-btn').forEach(b=>b.addEventListener('click',()=>{
+  addStepCode((dir===0?16:20)+(+b.dataset.dur));
+}));
+// beep + action chips
+document.querySelectorAll('#beepChips .chip-btn, #specialChips .chip-btn').forEach(b=>
+  b.addEventListener('click',()=>{ addStepCode(+b.dataset.code); }));
+document.getElementById('clearProgram').onclick=()=>{ growUp(()=>{ program=[]; programKeys=[]; renderProgram(); }); };
+
+// sending
+document.getElementById('sendSingle').onclick=()=>{
+  transmit([+document.getElementById('singleCmd').value]);
+};
+document.getElementById('sendProgram').onclick=()=>{
+  if(program.length===0){ alert('Program is empty — add at least one step.'); return; }
+  let codes=program.slice(0,15);
+  const steps=codes.length;
+  if(document.getElementById('autoRun').checked) codes=[...codes,33]; // Run
+  transmit(codes, { onStep:(i)=>{
+    listEl.querySelectorAll('li.flashing').forEach(l=>l.classList.remove('flashing'));
+    if(i<steps){ const li=listEl.querySelector('li[data-i="'+i+'"]'); if(li) li.classList.add('flashing'); }
+  }});
+};
+
+// presets
+const presetChips=document.getElementById('presetChips');
+function renderPresets(){
+  presetChips.innerHTML='';
+  Object.keys(PRESETS).forEach(name=>{
+    const c=document.createElement('button'); c.type='button'; c.className='tagchip preset'; c.textContent=name;
+    c.onclick=()=>{ growUp(()=>{ program=[...PRESETS[name]]; programKeys=program.map(()=>keySeq++); renderProgram(); }); };
+    presetChips.appendChild(c);
+  });
+}
+renderPresets();
+
+// stop
+document.getElementById('abortBtn').onclick=endTransmit;
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') endTransmit(); });
+
+// timing settings
+const scaleInput=document.getElementById('scale');
+function updateScale(){
+  document.getElementById('unitVal').textContent=Math.round(20*(+scaleInput.value));
+}
+scaleInput.addEventListener('input',updateScale);
+
+
+// hold-to-shine: torch on while pressed, off on release
+const holdBtn=document.getElementById('holdLight');
+async function holdStart(e){
+  if(e) e.preventDefault();
+  holdBtn.classList.add('lit');
+  const ok=await enableTorch();
+  if(!ok){ holdBtn.classList.remove('lit'); alert('Flashlight unavailable — open on a phone (Android Chrome / iPhone Safari).'); return; }
+  if(holdBtn.classList.contains('lit') && torchTrack) torchTrack.applyConstraints({advanced:[{torch:true}]}).catch(()=>{});
+}
+function holdStop(){ holdBtn.classList.remove('lit'); if(torchTrack) torchTrack.applyConstraints({advanced:[{torch:false}]}).catch(()=>{}); }
+holdBtn.addEventListener('pointerdown',holdStart);
+holdBtn.addEventListener('pointerup',holdStop);
+holdBtn.addEventListener('pointerleave',holdStop);
+holdBtn.addEventListener('pointercancel',holdStop);
+
+renderProgram();
+updateScale();
+
+// soft banner only on desktop (phones/tablets have a coarse/touch pointer and work fine)
+(function(){
+  const coarse = window.matchMedia && matchMedia('(pointer:coarse)').matches;
+  if(!coarse) document.getElementById('compatBanner').classList.remove('hidden');
+})();
+
+// smooth slide open/close for <details>
+document.querySelectorAll('details').forEach(d=>{
+  const summary=d.querySelector('summary');
+  const body=document.createElement('div'); body.className='det-body';
+  while(summary.nextSibling) body.appendChild(summary.nextSibling);
+  d.appendChild(body);
+  let busy=false;
+  const clear=()=>{ body.style.transition=''; body.style.height=''; body.style.overflow=''; body.style.opacity=''; busy=false; };
+  summary.addEventListener('click',e=>{
+    e.preventDefault(); if(busy) return; busy=true;
+    const open=d.open;
+    if(!open) d.open=true;
+    const h=body.scrollHeight;
+    body.style.overflow='hidden';
+    body.style.height=(open?h:0)+'px';
+    body.style.opacity=open?'1':'0';
+    void body.offsetHeight;
+    body.style.transition='height .28s ease, opacity .28s ease';
+    body.style.height=(open?0:h)+'px';
+    body.style.opacity=open?'0':'1';
+    const done=ev=>{ if(ev.target!==body||ev.propertyName!=='height') return;
+      body.removeEventListener('transitionend',done);
+      if(open) d.open=false;
+      clear();
+    };
+    body.addEventListener('transitionend',done);
+  });
+});
+
+// built-in programs accordion (one at a time, collapsible; first open by default; opens to the player height; closing stops its video)
+(function(){
+  const items=[...document.querySelectorAll('#biprog .bp-item')];
+  function setOpen(o,on){
+    const body=o.querySelector('.bp-body'), v=o.querySelector('video');
+    o.classList.toggle('open',on);
+    if(on){
+      if(v && !v.src && v.dataset.src) v.src=v.dataset.src;
+      body.style.maxHeight=body.scrollHeight+'px';   // open exactly to the video player's height
+    }else{
+      if(v){ v.pause(); try{ v.currentTime=0; }catch(e){} }
+      body.style.maxHeight='';
+    }
+  }
+  items.forEach(it=> it.querySelector('.bp').addEventListener('click',()=>{
+    const willOpen=!it.classList.contains('open');
+    items.forEach(o=>{ if(o!==it) setOpen(o,false); });
+    setOpen(it,willOpen);   // toggle: clicking the open one collapses it
+  }));
+  if(items[0]) setOpen(items[0],true);
+})();
+</script>
+<script src="ff.js"></script>
+</body>
+</html>
