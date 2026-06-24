@@ -1,4 +1,4 @@
-# Flash Force LED — hub listener (Pybricks, City Hub). Emits VLL to a Micro Scout locally.
+# Flash Force LED — hub listener (Pybricks; City / Technic / Prime hub). Emits VLL to a Micro Scout locally.
 #
 # Byte protocol (over BLE stdin from flash-force-led.html):
 #   0-34  = VLL command codes (sent once)
@@ -10,23 +10,34 @@
 # LED: green double-blink = started; soft green = ready; red flicker = sending (hub-LED mode).
 # Flash once via code.pybricks.com, then press the hub button (short) to start.
 
-from pybricks.hubs import CityHub, TechnicHub
+# Imports the listener needs. Re-importing is harmless, so this is safe whether
+# you KEPT Pybricks' default template above or deleted it.
 from pybricks.pupdevices import Light
 from pybricks.parameters import Color, Port
 from pybricks.tools import wait, StopWatch
 from usys import stdin
 from uselect import poll
 
-HUB = "city"                   # "city" (88009) or "technic" (88012)
+# Works BOTH ways: paste over the default template, OR keep the template and
+# paste this below it. Reuse the template's `hub` if it already exists; otherwise
+# make one ourselves (only this firmware's hub class is importable).
+try:
+    hub
+except NameError:
+    try:
+        from pybricks.hubs import CityHub as _Hub
+    except ImportError:
+        try:
+            from pybricks.hubs import TechnicHub as _Hub
+        except ImportError:
+            from pybricks.hubs import PrimeHub as _Hub
+    hub = _Hub()
+
 SCALE = 0.8
 PORT = Port.A
 IDLE_GLOW = Color.GREEN * 0.3
 HOLD_TIMEOUT = 1500            # ms without keep-alive -> stop repeating
 
-if HUB == "technic":
-    hub = TechnicHub()
-else:
-    hub = CityHub()
 source = "hub"
 lamp = None
 repeat_code = None

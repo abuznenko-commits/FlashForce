@@ -1,0 +1,31 @@
+# Cloudflare Pages headers for the deployed site (this folder is the output dir).
+# https://developers.cloudflare.com/pages/configuration/headers/
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# HTML always revalidates so updates show immediately
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Shared CSS/JS change often — short cache
+/ff.css
+  Cache-Control: public, max-age=3600
+/ff.js
+  Cache-Control: public, max-age=3600
+
+# The Pybricks listener: serve as plain text
+/pybricks-flash-force-led.py
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+# Static assets — long cache
+/DeathStar.otf
+  Cache-Control: public, max-age=31536000, immutable
+/bg.jpg
+  Cache-Control: public, max-age=2592000
+/programs/*
+  Cache-Control: public, max-age=2592000
+/models/*
+  Cache-Control: public, max-age=2592000
